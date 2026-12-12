@@ -208,6 +208,9 @@ aside .routePhase:not(:first-of-type){border-top:1px solid var(--rule);padding-t
 .pickupEntry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;margin-bottom:18px}
 .pickupEntry h2{font-size:17px;margin-bottom:2px}
 .pickupEntry p{margin:0}
+.pickupHelp{margin-top:6px;font-size:.875rem;color:var(--sub);max-width:54ch}
+.pickupHelp summary{cursor:pointer;font-weight:650;color:var(--ink);padding:4px 0}
+.pickupHelp p{padding-top:4px}
 #pickupModeTitle,#pickupStepTitle{scroll-margin-top:14px}
 .pickupRoute{margin-bottom:24px}
 @media(max-width:560px){.pickupEntry{align-items:flex-start;flex-direction:column;padding:14px 16px}}
@@ -577,7 +580,11 @@ function navigatePickup(step){
 function pickupModeEntry(){
  return `<section class="card pickupEntry" aria-labelledby="pickupModeTitle">
  <div><h2 id="pickupModeTitle" tabindex="-1">15-minute pickup mode</h2>
- <p class="muted">Follow the priority checks from paperwork through the walkaround. Anything you skip stays unchecked.</p></div>
+ <p class="muted">A shorter route for when you have limited time at pickup.</p>
+ <details class="pickupHelp">
+  <summary>How it works</summary>
+  <p>Follow five steps, from matching the VIN to documenting issues. The times are estimates, so move at your own pace. Checks you complete here also count in the full checklist. Anything you skip stays available for later.</p>
+ </details></div>
  <button type="button" class="border" onclick="navigatePickup(0)">Start pickup mode</button>
  </section>`
 }

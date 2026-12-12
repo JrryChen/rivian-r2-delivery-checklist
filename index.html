@@ -205,6 +205,12 @@ aside .routePhase:not(:first-of-type){border-top:1px solid var(--rule);padding-t
 .siteFooter{margin-top:18px;padding:10px 0 14px;border-top:1px solid var(--rule);color:var(--sub);font-size:10px;line-height:1.4;text-align:center}
 .siteFooter p+p{margin-top:2px}
 .siteFooter a{color:inherit;text-underline-offset:2px}
+.pickupEntry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;margin-bottom:18px}
+.pickupEntry h2{font-size:17px;margin-bottom:2px}
+.pickupEntry p{margin:0}
+#pickupModeTitle,#pickupStepTitle{scroll-margin-top:14px}
+.pickupRoute{margin-bottom:24px}
+@media(max-width:560px){.pickupEntry{align-items:flex-start;flex-direction:column;padding:14px 16px}}
 </style>
 <header><div class="bar wrap"><div class="brand"><img class="brandMark" width="32" height="32" alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%20fill%3D%22none%22%20stroke%3D%22%23eeb221%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M18.6%203.4a2%202%200%200%201%202.8%200l15.2%2015.2a2%202%200%200%201%200%202.8L21.4%2036.6a2%202%200%200%201-2.8%200L3.4%2021.4a2%202%200%200%201%200-2.8zM20%2011l9%209-9%209-9-9zM20%203v8M37%2020h-8M20%2037v-8M3%2020h8%22%2F%3E%3C%2Fsvg%3E">R2 Delivery Log</div><nav></nav><div class="toolbar"><button id="themeToggle" onclick="toggleTheme()" aria-label="Switch theme"></button><div class="dataGroup"><button class="trigger" id="dataToggle" disabled aria-controls="dataMenu" aria-expanded="false" onclick="toggleData()">Data</button><div id="dataMenu" hidden></div></div><button id="gear" title="Settings" aria-label="Settings" aria-haspopup="dialog" onclick="settings()"></button></div></div></header>
 <main class="wrap">Loading inspection…</main>
@@ -551,9 +557,48 @@ function animateProgress(previous,percent){
   duration:280,easing:'cubic-bezier(.2,.75,.3,1)'
  })
 }
+const pickupSteps=[
+ {title:'Paperwork',minutes:2,checks:['handoff-vin']},
+ {title:'Walkaround',minutes:5,checks:['front-finish','side-finish','ext-wheels','rear-outside']},
+ {title:'Doors, cargo & windows',minutes:4,checks:['front-frunk','side-doors','rear-cargo','cab-glass']},
+ {title:'Cabin & displays',minutes:2,checks:['cab-finish','tech-display','drive-alerts']},
+ {title:'Document issues',minutes:2,checks:['drive-defects']}
+]
+let pickupStep=null
+function navigatePickup(step){
+ if(busy)return
+ pickupStep=step
+ tab=0
+ render()
+ const heading=$(step===null?'#pickupModeTitle':'#pickupStepTitle')
+ heading?.focus({preventScroll:true})
+ heading?.scrollIntoView({block:'start'})
+}
+function pickupModeEntry(){
+ return `<section class="card pickupEntry" aria-labelledby="pickupModeTitle">
+ <div><h2 id="pickupModeTitle" tabindex="-1">15-minute pickup mode</h2>
+ <p class="muted">Follow the priority checks from paperwork through the walkaround. Anything you skip stays unchecked.</p></div>
+ <button type="button" class="border" onclick="navigatePickup(0)">Start pickup mode</button>
+ </section>`
+}
+function pickupMode(){
+ const step=pickupSteps[pickupStep]
+ const next=pickupSteps[pickupStep+1]
+ const list=step.checks.map(id=>checklistRow(id,titles[id],builtInChecks.get(id).description,data[id]||{},prefs)).join('')
+ return `<section class="card pickupRoute" aria-labelledby="pickupStepTitle">
+ <div class="flex top"><div>
+ <p class="phaseName">15-minute pickup mode · Step ${pickupStep+1} of ${pickupSteps.length} · About ${step.minutes} min</p>
+ <h2 id="pickupStepTitle" tabindex="-1">${step.title}</h2>
+ </div><button type="button" class="border" onclick="navigatePickup(null)">Full checklist</button></div>
+ ${list}
+ <div class="flex top">
+ <div>${pickupStep>0?`<button type="button" class="border" onclick="navigatePickup(${pickupStep-1})">Back</button>`:''}</div>
+ ${next?`<button type="button" class="dark" onclick="navigatePickup(${pickupStep+1})">Next · ${next.title}</button>`:'<button type="button" class="dark" onclick="navigatePickup(null)">Finish pickup mode</button>'}
+ </div></section>`
+}
 function render(){
 $('nav').innerHTML=['Checklist','Issues','Installations','History','Videos'].map((x,i)=>`<button class="${tab===i?'active':''}" onclick="tab=${i};render()">${ic(['check','issue','layers','history','play'][i])}${x}</button>`).join('')
-let v=data.vehicle||base,post=afterAcceptance.includes(group),a=(post?afterAcceptance:beforeAcceptance).flatMap(rows),counts=states.map((_,i)=>a.filter(([id])=>status(id)==i).length),checked=a.length-counts[0],percent=Math.round(checked*100/a.length)
+let v=data.vehicle||base,post=pickupStep===null&&afterAcceptance.includes(group),a=(post?afterAcceptance:beforeAcceptance).flatMap(rows),counts=states.map((_,i)=>a.filter(([id])=>status(id)==i).length),checked=a.length-counts[0],percent=Math.round(checked*100/a.length)
 let hero=`<div class="hero"><div class="eyebrow">Delivery inspection</div><h1>Rivian R2</h1>${v.date?`<div class="meta"><span>${ic('date')}${pickup(v)}</span>${v.place?'<span>'+esc(v.place)+'</span>':''}<button class="vinChip" type="button" onclick="vehicle(true)">${v.vin?'VIN <strong>'+esc(v.vin)+'</strong>':'Add VIN'}${ic('edit')}</button></div><button onclick="vehicle()">${ic('edit')}Delivery details</button>`:`<form onsubmit="firstDate(event)">${dateField('Delivery date','date','',true)}${pickupField()}${vinField()}<button class="gold" type="submit">Save</button><p class="error" role="alert"></p></form>`}</div>`
 const progressPhase=post?'setup':'delivery'
 const progressLabel=post?'Post-delivery checklist progress':'Delivery checklist progress'
@@ -573,7 +618,7 @@ const phase=`<p class="phaseName">${post?'After accepting delivery':'Before acce
 let list=rows(group).filter(([id])=>filter<0||status(id)===filter)
  .map(([id,text])=>checklistRow(id,titles[id]||text,titles[id]?text:'',data[id]||{},prefs)).join('')
 let checklist=`<div class="grid"><aside class="card"><h3>Inspection route</h3>${side}</aside><div><select aria-label="Section" class="mobile" onchange="change(+this.value)">${`<optgroup label="Before accepting">${sectionOpts(beforeAcceptance,group,true)}</optgroup><optgroup label="After accepting">${sectionOpts(afterAcceptance,group,true)}</optgroup>`}</select><section class="card"><div class="flex top"><div>${phase}<h2>${groups[group][0]}</h2></div><div class="tools"><select aria-label="Filter status" onchange="filter=+this.value;render()"><option value="-1">All statuses</option>${opts(states,filter)}</select><button class="border" onclick="edit()">${ic('plus')}Add item</button></div></div>${group===firstSection?optionalVideos()+optionalArbitration('purchase'):''}${group===afterAcceptance[0]?optionalArbitration('warranty'):''}${list||'<p class="top">No matching checks in this section.</p>'}<div class="flex top"><div class="tools">${previousSection===undefined?'':`<button class="border" onclick="change(${previousSection})">Back</button>`}<span class="muted">${sectionIndex+1} of ${sections.length}</span></div><button class="dark" onclick="${nextSection===undefined?'tab=1;render();scrollTo(0,0)':'change('+nextSection+')'}">${nextSection===undefined?'Review issues':nextSection===afterAcceptance[0]?'After accepting · Setup':'Next · '+esc(groups[nextSection][0])}</button></div></section>${warning()}</div></div>`
-$('main').innerHTML=`<div class="storage"><span>${db?'Saved in this browser only':'Session only. Download a backup before leaving.'}</span>`+(tab===0?guide()+hero+deliveryReminder+stats+checklist:`</div>`+`<section class="card section">${tab===1?issues():tab===2?installs():tab===3?historyView():videos()}</section>`)
+$('main').innerHTML=`<div class="storage"><span>${db?'Saved in this browser only':'Session only. Download a backup before leaving.'}</span>`+(tab===0?guide()+hero+deliveryReminder+stats+(pickupStep===null?pickupModeEntry()+checklist:pickupMode()):`</div>`+`<section class="card section">${tab===1?issues():tab===2?installs():tab===3?historyView():videos()}</section>`)
 if(tab===0)animateProgress(previousProgress,percent)
 }
 function change(i){group=i;filter=-1;render();$('.grid').scrollIntoView({block:'start'})}
@@ -893,7 +938,7 @@ async function preview(file){
 }
 async function restore(records){
  await persist(records,true)
- loadEvents(records);tab=0;group=firstSection;filter=-1;view=0
+ loadEvents(records);tab=0;group=firstSection;filter=-1;view=0;pickupStep=null
 }
 async function init(){
  try{
